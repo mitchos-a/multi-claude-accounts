@@ -53,6 +53,13 @@ the macOS question. Then, on each account, "…" then **Edit…**, and pick a br
 account. Links from that account open there; every other link on your Mac goes to the browser
 you had before. Untick it before removing Claude Accounts.
 
+### Hiding it from the Dock
+
+Claude Accounts shows in the Dock like any app. To keep it only in the menu bar, tick **Hide Claude
+Accounts from the Dock** in the main window. It then leaves the Dock and Command-Tab; open its window
+from the menu bar item with **Manage Accounts…**. Untick it to bring the Dock icon back. The account
+apps keep their own Dock icons either way.
+
 Check an install at any time (read-only):
 
 ```bash

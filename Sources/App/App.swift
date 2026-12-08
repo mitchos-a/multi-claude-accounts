@@ -23,6 +23,7 @@ enum Entry {
 }
 
 struct ClaudeAccountsApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
 
     var body: some Scene {
@@ -36,6 +37,32 @@ struct ClaudeAccountsApp: App {
         } label: {
             MenuBarLabel().environmentObject(store)
         }
+    }
+}
+
+// MARK: Dock icon
+
+/// Whether Claude Accounts shows in the Dock and in Command-Tab. Shown by default, like any app.
+/// Hidden, it lives only in the menu bar, where "Manage Accounts…" opens its window.
+enum DockIcon {
+    static let hiddenKey = "hideDockIcon"
+
+    static var hidden: Bool { UserDefaults.standard.bool(forKey: hiddenKey) }
+
+    @MainActor
+    static func apply(hidden: Bool) {
+        NSApp.setActivationPolicy(hidden ? .accessory : .regular)
+        // Changing the policy can send an open window behind other apps. Bring it back to the front.
+        if NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+            DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Set before the first window appears, so a hidden Dock icon never flashes up at launch.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if DockIcon.hidden { NSApp.setActivationPolicy(.accessory) }
     }
 }
 
@@ -159,6 +186,12 @@ struct ContentView: View {
                     HStack(spacing: 20) {
                         Toggle("Send sign-in links to the Claude I used last", isOn: $store.linksFollowFocus)
                         Toggle("Open Claude Accounts at login", isOn: Binding(get: { store.opensAtLogin }, set: { store.setOpensAtLogin($0) }))
+                    }
+                    Toggle("Hide Claude Accounts from the Dock", isOn: $store.hidesDockIcon)
+                    if store.hidesDockIcon {
+                        Text("It stays in the menu bar. Choose “Manage Accounts…” there to open this window.")
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, 20)
                     }
                 }
                 .toggleStyle(.checkbox).font(.callout)

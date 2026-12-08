@@ -63,6 +63,13 @@ final class Store: ObservableObject {
         didSet { UserDefaults.standard.set(linksFollowFocus, forKey: "linksFollowFocus") }
     }
     @Published private(set) var opensAtLogin = false
+    /// When true, Claude Accounts has no Dock icon and lives only in the menu bar. Off by default.
+    @Published var hidesDockIcon: Bool {
+        didSet {
+            UserDefaults.standard.set(hidesDockIcon, forKey: DockIcon.hiddenKey)
+            DockIcon.apply(hidden: hidesDockIcon)
+        }
+    }
     /// True while the link helper is the Mac's default browser.
     @Published private(set) var webLinksRouted = false
     /// True when the user turned link routing on, but the Mac's default browser is no longer the helper.
@@ -77,6 +84,7 @@ final class Store: ObservableObject {
     init() {
         linksFollowFocus = UserDefaults.standard.object(forKey: "linksFollowFocus") as? Bool ?? true
         opensAtLogin = SMAppService.mainApp.status == .enabled
+        hidesDockIcon = DockIcon.hidden
         load()
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
