@@ -28,7 +28,8 @@ Claude Work.app/Contents/
 ```
 
 The launcher (`Sources/Launcher/main.swift`) is the program macOS starts. It replaces itself with Claude
-by `execv` of `Contents/MacOS/Claude`, the link, passing `--user-data-dir`. The layout is written by
+by spawning `Contents/MacOS/Claude`, the link, in the same process (`posix_spawn` with
+`POSIX_SPAWN_SETEXEC`), passing `--user-data-dir`. The layout is written by
 `Core.syncRuntime` and `Core.writeSkeleton` in `Sources/Core/Core.swift`.
 
 ## Why it has to be this layout
@@ -54,6 +55,12 @@ Each simpler layout was tried and failed:
   (Squirrel). Without it, an account would try to update itself, and its update would target the outer app.
   Accounts instead copy the installed Claude again at next launch, when its version differs and the
   account is not running.
+- **Responsibility is disclaimed when the launcher becomes Claude.** macOS attributes privacy checks
+  (Accessibility, Screen Recording) to the app that was launched. For an account that is the ad-hoc signed
+  outer app, whose permission record can never match the Anthropic-signed Claude running inside it, so
+  computer use was refused even with the account switched on in System Settings. With
+  `responsibility_spawnattrs_setdisclaim` (as Claude's own `disclaimer` helper uses), the running Claude
+  answers for itself and the permissions granted to the original Claude apply.
 - **The copy is made with `cp -c`**, an APFS clone: instant and free until the files diverge. On a volume
   that is not APFS it becomes a full copy of about 700 MB per account.
 - **macOS registers the inner copy as an app every time an account starts.** That copy has the real
