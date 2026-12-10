@@ -93,11 +93,14 @@ final class Store: ObservableObject {
     }
 
     /// After Claude Accounts itself is updated, give closed accounts the new launcher.
+    /// Runs at start and again whenever an account closes; accounts still running are left alone.
     private func upgradeLaunchers() {
         guard let bundled = Bundle.main.url(forResource: "launcher", withExtension: nil),
               let current = try? Data(contentsOf: bundled) else { return }
         for profile in profiles where running[profile.id] == nil {
-            let installed = Core.appURL(forName: profile.name).appendingPathComponent("Contents/MacOS/launcher")
+            let wrapper = Core.appURL(forName: profile.name)
+            guard Core.runningPIDs(wrapper: wrapper).isEmpty else { continue }
+            let installed = wrapper.appendingPathComponent("Contents/MacOS/launcher")
             if (try? Data(contentsOf: installed)) != current { try? build(profile) }
         }
     }
@@ -131,7 +134,10 @@ final class Store: ObservableObject {
             }
         }
         if Set(nowRunning.keys) != Set(running.keys) || nowRunning.contains(where: { running[$0.key]?.processIdentifier != $0.value.processIdentifier }) {
+            let closed = !Set(running.keys).subtracting(nowRunning.keys).isEmpty
             running = nowRunning
+            // An account that was open when Claude Accounts started gets the new launcher once it closes.
+            if closed { upgradeLaunchers() }
         }
 
         let frontPath = NSWorkspace.shared.frontmostApplication?.bundleURL?.standardizedFileURL.path
@@ -374,10 +380,16 @@ final class Store: ObservableObject {
         guard let launcherSource = Bundle.main.url(forResource: "launcher", withExtension: nil) else {
             throw CoreError.copyFailed("the launcher is missing from Claude Accounts.app")
         }
+        // Copy beside it, then swap it in, so an account opened meanwhile never finds no launcher.
         let launcher = contents.appendingPathComponent("MacOS/launcher")
-        try? fm.removeItem(at: launcher)
-        try fm.copyItem(at: launcherSource, to: launcher)
-        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher.path)
+        let incoming = contents.appendingPathComponent("MacOS/launcher.incoming")
+        try? fm.removeItem(at: incoming)
+        try fm.copyItem(at: launcherSource, to: incoming)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: incoming.path)
+        if rename(incoming.path, launcher.path) != 0 {
+            try? fm.removeItem(at: incoming)
+            throw CoreError.copyFailed("could not install the launcher: \(String(cString: strerror(errno)))")
+        }
 
         let config = LaunchConfig(id: profile.id, displayName: Core.displayName(for: profile.name),
                                   dataDir: Core.dataDir(id: profile.id).path, sourceApp: Core.sourceAppPath)

@@ -102,6 +102,9 @@ Details that matter:
 - The copy is made with `cp -c` (APFS clone), so it costs no disk until Claude updates.
 - Accounts start with `DISABLE_UPDATE_CHECK=1`, so they never update themselves. The real Claude updates
   as usual; each account copies the new version the next time it is opened while closed.
+- The launcher becomes Claude with responsibility disclaimed. Otherwise macOS checks privacy permissions
+  (Accessibility, Screen Recording) against the ad-hoc signed account app instead of Claude, and computer
+  use is refused even when it is switched on. Accounts use the original Claude's permissions instead.
 - macOS registers the nested copy as an app each time an account starts. It shares the real Claude's
   identifier, so the launcher removes it from the registry a few seconds later (`Core.hidePayload`), and
   the controller does the same if it ever sees it.
